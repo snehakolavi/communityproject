@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% set public_layout = True %}
+{% block title %}Role Access Login · School Asset App{% endblock %}
+
+{% block public_content %}
+<div class="eyebrow">Secure access</div>
+<h1 class="hero-title" style="font-size:clamp(30px,4.5vw,52px);">Choose your <span>role</span> to enter.</h1>
+<p class="hero-intro">
+    Select your official school role from the slider below to unlock your dedicated workspace.
+</p>
+
+{% if error %}
+<div class="alert alert-error" style="max-width:600px;margin-bottom:18px;">{{ error }}</div>
+{% endif %}
+
+<div class="roles-head" style="margin-top:16px;">
+    <div>
+        <h3>Access Roles</h3>
+        <p>Role-verified authentication with CSRF &amp; password hashing</p>
+    </div>
+    <div class="slider-controls">
+        <button type="button" class="slider-btn" aria-label="Previous" onclick="moveSlider(-1)">‹</button>
+        <button type="button" class="slider-btn" aria-label="Next" onclick="moveSlider(1)">›</button>
+    </div>
+</div>
+
+<div class="slider-wrap">
+    <div class="track" id="roleTrack">
+        <div class="role-card {% if selected_role == 'State Admin' or not selected_role %}active{% endif %}" data-role="State Admin" data-user="admin" onclick="chooseRole(this)">
+            <div class="num">01 / LEADERSHIP</div>
+            <h4>State Admin</h4>
+            <p>Statewide overview, school assets, user management and verification.</p>
+            <div class="arrow">↗</div>
+        </div>
+        <div class="role-card {% if selected_role == 'District Officer' %}active{% endif %}" data-role="District Officer" data-user="district" onclick="chooseRole(this)">
+            <div class="num">02 / DISTRICT</div>
+            <h4>District Officer</h4>
+            <p>Monitor schools, resources and verify district-level reports.</p>
+            <div class="arrow">↗</div>
+        </div>
+        <div class="role-card {% if selected_role == 'Headmaster' %}active{% endif %}" data-role="Headmaster" data-user="headmaster" onclick="chooseRole(this)">
+            <div class="num">03 / SCHOOL</div>
+            <h4>Headmaster</h4>
+            <p>Manage school information, assets and maintenance.</p>
+            <div class="arrow">↗</div>
+        </div>
+        <div class="role-card {% if selected_role == 'Teacher' %}active{% endif %}" data-role="Teacher" data-user="teacher" onclick="chooseRole(this)">
+            <div class="num">04 / CLASSROOM</div>
+            <h4>Teacher</h4>
+            <p>View school assets and raise maintenance requests.</p>
+            <div class="arrow">↗</div>
+        </div>
+        <div class="role-card {% if selected_role == 'Maintenance Staff' %}active{% endif %}" data-role="Maintenance Staff" data-user="staff" onclick="chooseRole(this)">
+            <div class="num">05 / OPERATIONS</div>
+            <h4>Maintenance Staff</h4>
+            <p>Access maintenance work and update repair status.</p>
+            <div class="arrow">↗</div>
+        </div>
+    </div>
+</div>
+
+<section class="login-panel show" id="loginPanel">
+    <h3 id="loginTitle">{{ selected_role or 'State Admin' }} Login</h3>
+    <p>Enter your credentials to continue to your role dashboard.</p>
+    <form action="{{ url_for('login') }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="selected_role" id="selectedRole" value="{{ selected_role or 'State Admin' }}">
+        <div class="fields">
+            <input type="text" name="username" id="username" placeholder="Username" autocomplete="username" value="{{ 'admin' if not selected_role else '' }}" required>
+            <input type="password" name="password" id="password" placeholder="Password" autocomplete="current-password" required>
+        </div>
+        <div class="inline-actions" style="margin-top:12px;">
+            <button type="submit" class="btn btn-forest" style="padding:12px 20px;">Continue to dashboard ↗</button>
+            <button type="button" class="btn btn-outline" style="color:#203b2a;border-color:#b4bba7;" onclick="fillDemo()">Auto-fill Demo Password</button>
+        </div>
+    </form>
+    <div style="font-size:11px;color:#5d6a5e;margin-top:10px;">
+        Demo accounts: <code>admin</code>, <code>district</code>, <code>headmaster</code>, <code>teacher</code>, <code>staff</code> · Password: <code>demo123</code>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const roleTrack = document.getElementById('roleTrack');
+function moveSlider(dir) {
+    roleTrack.scrollBy({ left: dir * 260, behavior: 'smooth' });
+}
+function chooseRole(el) {
+    document.querySelectorAll('.role-card').forEach(x => x.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('selectedRole').value = el.dataset.role;
+    document.getElementById('loginTitle').textContent = el.dataset.role + ' Login';
+    document.getElementById('username').value = el.dataset.user || '';
+}
+function fillDemo() {
+    const active = document.querySelector('.role-card.active');
+    if (active && !document.getElementById('username').value) {
+        document.getElementById('username').value = active.dataset.user;
+    }
+    document.getElementById('password').value = 'demo123';
+}
+</script>
+{% endblock %}

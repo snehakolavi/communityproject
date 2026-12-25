@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% set public_layout = True %}
+{% block title %}School Asset App — Digital Public Education{% endblock %}
+
+{% block public_content %}
+<div class="eyebrow">A smarter way to care for our schools</div>
+<h1 class="hero-title">Every school.<br><span>Every asset.</span><br>One vision.</h1>
+<p class="hero-intro">
+    A shared digital space to monitor government school infrastructure, manage classroom resources, verify citizen complaints, and keep learning environments ready for every student.
+</p>
+
+<div class="inline-actions" style="gap:12px;">
+    <a href="{{ url_for('public_report') }}" class="btn btn-primary" style="padding:12px 20px;">
+        📣 Report a School Problem ↗
+    </a>
+    {% if current_user %}
+    <a href="{{ url_for('dashboard') }}" class="btn btn-outline" style="padding:12px 20px;">
+        📊 Open Staff Dashboard
+    </a>
+    {% else %}
+    <a href="{{ url_for('login') }}" class="btn btn-outline" style="padding:12px 20px;">
+        🔐 Choose Role &amp; Sign In
+    </a>
+    {% endif %}
+</div>
+
+<section class="stage">
+    <div class="scene">
+        <div class="float-tag">
+            <b>LIVE • SCHOOL INFRASTRUCTURE</b>
+            Better spaces. Brighter futures.
+        </div>
+        <div class="scene-copy">
+            <div class="mini">WELCOME TO YOUR SCHOOL</div>
+            <h2>Where futures<br>take shape.</h2>
+            <p>Supporting safe, well-equipped and inspiring government schools across Karnataka.</p>
+        </div>
+    </div>
+</section>
+
+<section class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Registered Schools</div>
+        <div class="stat-value">{{ stats.schools }}</div>
+        <div class="stat-meta">Verified institutions</div>
+    </div>
+    <div class="stat-card navy">
+        <div class="stat-label">Monitored Asset Units</div>
+        <div class="stat-value">{{ stats.assets }}</div>
+        <div class="stat-meta">Classrooms, labs &amp; water</div>
+    </div>
+    <div class="stat-card emerald">
+        <div class="stat-label">Issues Resolved</div>
+        <div class="stat-value">{{ stats.resolved }}</div>
+        <div class="stat-meta">Completed maintenance</div>
+    </div>
+    <div class="stat-card amber">
+        <div class="stat-label">Citizen Reports</div>
+        <div class="stat-value">{{ stats.reports }}</div>
+        <div class="stat-meta">Photo-verified submissions</div>
+    </div>
+</section>
+
+<!-- Interactive Role-Based Login Slider directly on the portal -->
+<div class="roles-head">
+    <div>
+        <div class="eyebrow">Secure access</div>
+        <h3>Choose your role</h3>
+        <p>Swipe or click a role card to sign in directly to your workspace</p>
+    </div>
+    <div class="slider-controls">
+        <button type="button" class="slider-btn" aria-label="Previous" onclick="moveSlider(-1)">‹</button>
+        <button type="button" class="slider-btn" aria-label="Next" onclick="moveSlider(1)">›</button>
+    </div>
+</div>
+
+<div class="slider-wrap">
+    <div class="track" id="roleTrack">
+        <div class="role-card" data-role="State Admin" data-user="admin" onclick="chooseRole(this)">
+            <div class="num">01 / LEADERSHIP</div>
+            <h4>State Admin</h4>
+            <p>Statewide overview, school assets, user governance and verification.</p>
+            <div class="arrow">↗</div>
+        </div>
+        <div class="role-card" data-role="District Officer" data-user="district" onclick="chooseRole(this)">
+            <div class="num">02 / DISTRICT</div>
+            <h4>District Officer</h4>
+            <p>Monitor schools, resources and verify district-level citizen reports.</p>
+            <div class="arrow">↗</div>
+        </div>
+        <div class="role-card" data-role="Headmaster" data-user="headmaster" onclick="chooseRole(this)">
+            <div class="num">03 / SCHOOL</div>
+            <h4>Headmaster</h4>
+            <p>Manage school information, inventory assets and maintenance.</p>
+            <div class="arrow">↗</div>
+        </div>
+        <div class="role-card" data-role="Teacher" data-user="teacher" onclick="chooseRole(this)">
+            <div class="num">04 / CLASSROOM</div>
+            <h4>Teacher</h4>
+            <p>Inspect school assets and raise classroom maintenance requests.</p>
+            <div class="arrow">↗</div>
+        </div>
+        <div class="role-card" data-role="Maintenance Staff" data-user="staff" onclick="chooseRole(this)">
+            <div class="num">05 / OPERATIONS</div>
+            <h4>Maintenance Staff</h4>
+            <p>Access assigned maintenance tickets and record repair completion.</p>
+            <div class="arrow">↗</div>
+        </div>
+    </div>
+</div>
+
+<section class="login-panel" id="homeLoginPanel">
+    <h3 id="homeLoginTitle">Sign in</h3>
+    <p>Enter your credentials to continue to your role dashboard.</p>
+    <form action="{{ url_for('login') }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="selected_role" id="homeSelectedRole" value="">
+        <div class="fields">
+            <input type="text" name="username" id="homeUsername" placeholder="Username" autocomplete="username" required>
+            <input type="password" name="password" id="homePassword" placeholder="Password" autocomplete="current-password" required>
+        </div>
+        <div class="inline-actions" style="margin-top:12px;">
+            <button type="submit" class="btn btn-forest" style="padding:12px 20px;">Continue to dashboard ↗</button>
+            <button type="button" class="btn btn-outline" style="color:#203b2a;border-color:#b4bba7;" onclick="fillHomeDemo()">Auto-fill Demo Credentials</button>
+        </div>
+    </form>
+    <div style="font-size:11px;color:#5d6a5e;margin-top:10px;">
+        Demo password for all 5 roles: <code>demo123</code>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const roleTrack = document.getElementById('roleTrack');
+let currentDemoUser = '';
+
+function moveSlider(dir) {
+    roleTrack.scrollBy({ left: dir * 260, behavior: 'smooth' });
+}
+
+function chooseRole(el) {
+    document.querySelectorAll('.role-card').forEach(x => x.classList.remove('active'));
+    el.classList.add('active');
+    currentDemoUser = el.dataset.user || '';
+    document.getElementById('homeSelectedRole').value = el.dataset.role;
+    document.getElementById('homeLoginTitle').textContent = el.dataset.role + ' Login';
+    document.getElementById('homeUsername').value = currentDemoUser;
+    const panel = document.getElementById('homeLoginPanel');
+    panel.classList.add('show');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function fillHomeDemo() {
+    if (currentDemoUser) {
+        document.getElementById('homeUsername').value = currentDemoUser;
+    }
+    document.getElementById('homePassword').value = 'demo123';
+}
+</script>
+{% endblock %}

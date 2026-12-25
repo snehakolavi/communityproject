@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}School Asset App{% endblock %}</title>
+    <meta name="theme-color" content="#17251e">
+    <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='img/favicon.png') }}">
+    <link rel="apple-touch-icon" sizes="192x192" href="{{ url_for('static', filename='img/icon-192.png') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+
+<!-- Floating Animated School Background -->
+<div class="school-ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+    <div class="ambient-ring r-1"></div>
+    <div class="ambient-ring r-2"></div>
+    <div class="floating-school-item fs-1">🏫 SCHOOL INFRASTRUCTURE</div>
+    <div class="floating-school-item fs-2">📚 CLASSROOM ASSETS</div>
+    <div class="floating-school-item fs-3">🛠️ LIVE MAINTENANCE</div>
+    <div class="floating-school-item fs-4">💧 WATER &amp; SANITATION</div>
+    <div class="floating-school-item fs-5">💻 DIGITAL LABS</div>
+</div>
+
+<header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px;">
+        {% if current_user and not public_layout %}
+        <button class="menu-toggle" type="button" onclick="document.getElementById('sidebar').classList.toggle('open')" aria-label="Toggle menu">☰</button>
+        {% endif %}
+        <a href="{{ url_for('dashboard') if current_user else url_for('home') }}" class="topbar-brand">
+            <img src="{{ url_for('static', filename='img/icon-192.png') }}" alt="School Logo" style="width:38px;height:38px;border-radius:10px;border:1px solid rgba(197,214,107,0.55);box-shadow:0 2px 10px rgba(0,0,0,0.3);">
+            <div>
+                GOVERNMENT SCHOOL
+                <span class="topbar-subtitle">ASSET MONITORING SYSTEM</span>
+            </div>
+        </a>
+    </div>
+
+    <div class="topbar-actions">
+        {% if current_user %}
+            <span class="role-pill">{{ current_role }}</span>
+            {% if public_layout %}
+            <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-sm">Dashboard ↗</a>
+            {% endif %}
+        {% else %}
+            <a href="{{ url_for('public_report') }}" class="btn btn-outline btn-sm">Public Report</a>
+            <a href="{{ url_for('login') }}" class="btn btn-primary btn-sm">Role Login ↗</a>
+        {% endif %}
+    </div>
+</header>
+
+{% if current_user and not public_layout %}
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+        <div>
+            <div class="sidebar-section-label">Overview</div>
+            <a href="{{ url_for('dashboard') }}" class="nav-link {% if current_endpoint == 'dashboard' %}active{% endif %}">
+                📊 Dashboard
+            </a>
+            <a href="{{ url_for('home') }}" class="nav-link {% if current_endpoint == 'home' %}active{% endif %}">
+                🏫 School Home
+            </a>
+
+            <div class="sidebar-section-label">Operations</div>
+            {% if has_cap('schools_view') %}
+            <a href="{{ url_for('schools') }}" class="nav-link {% if current_endpoint == 'schools' %}active{% endif %}">
+                🏛️ Schools Directory
+            </a>
+            {% endif %}
+
+            {% if has_cap('assets_view') %}
+            <a href="{{ url_for('assets') }}" class="nav-link {% if current_endpoint == 'assets' %}active{% endif %}">
+                🪑 Asset Inventory
+            </a>
+            {% endif %}
+
+            {% if has_cap('maintenance_view') %}
+            <a href="{{ url_for('maintenance') }}" class="nav-link {% if current_endpoint == 'maintenance' %}active{% endif %}">
+                🛠️ Maintenance
+            </a>
+            {% endif %}
+
+            <a href="{{ url_for('public_report') }}" class="nav-link {% if current_endpoint == 'public_report' %}active{% endif %}">
+                📣 Public Reports
+            </a>
+
+            {% if has_cap('verification_view') %}
+            <a href="{{ url_for('verification') }}" class="nav-link {% if current_endpoint == 'verification' %}active{% endif %}">
+                ✅ Verification Queue
+            </a>
+            {% endif %}
+
+            {% if has_cap('users_manage') or has_cap('audit_view') %}
+            <div class="sidebar-section-label">Governance</div>
+            {% if has_cap('users_manage') %}
+            <a href="{{ url_for('users') }}" class="nav-link {% if current_endpoint == 'users' %}active{% endif %}">
+                👥 Roles &amp; Users
+            </a>
+            {% endif %}
+            {% if has_cap('audit_view') %}
+            <a href="{{ url_for('audit') }}" class="nav-link {% if current_endpoint == 'audit' %}active{% endif %}">
+                📜 Audit Log
+            </a>
+            {% endif %}
+            {% endif %}
+        </div>
+
+        <div class="sidebar-footer">
+            <div class="user-card">
+                <div class="user-card-name">{{ current_full_name }}</div>
+                <div class="user-card-role">@{{ current_user }} · {{ current_role }}</div>
+            </div>
+            <form action="{{ url_for('logout') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger btn-block btn-sm">Sign Out</button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="alerts-stack">
+                {% for category, msg in messages %}
+                <div class="alert alert-{{ category if category in ['success','error','warning','info'] else 'info' }}">
+                    <span>{{ msg }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+</div>
+{% else %}
+<main class="public-container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="alerts-stack">
+            {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ['success','error','warning','info'] else 'info' }}">
+                <span>{{ msg }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    {% endwith %}
+
+    {% block public_content %}{% endblock %}
+</main>
+<footer class="site-footer">GOVERNMENT SCHOOL ASSET MONITORING SYSTEM • DIGITAL PUBLIC EDUCATION</footer>
+{% endif %}
+
+{% block scripts %}{% endblock %}
+<script>
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

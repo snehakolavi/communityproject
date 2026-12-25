@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Audit Log · School Asset System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Security &amp; Operations Audit Log</h1>
+        <p class="page-subtitle">Latest 100 tracked events across authentication, CRUD operations, and verification</p>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Actor</th>
+                    <th>Role</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td style="white-space:nowrap;font-size:0.82rem;color:var(--slate-500);">{{ log.created_at }}</td>
+                    <td><strong>@{{ log.username }}</strong></td>
+                    <td><span class="badge badge-neutral">{{ log.role }}</span></td>
+                    <td><span class="badge badge-info">{{ log.action }}</span></td>
+                    <td>{{ log.target_type }} {% if log.target_id %}#{{ log.target_id }}{% endif %}</td>
+                    <td>{{ log.details }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty-state">No audit entries recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

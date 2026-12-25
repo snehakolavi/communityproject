@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Users &amp; Role-Based Access · School Asset System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">User &amp; Role-Based Access Control</h1>
+        <p class="page-subtitle">Manage staff accounts, district assignments, and inspect role permissions</p>
+    </div>
+</div>
+
+<div class="split-layout">
+    <div class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Create Staff Account</h2>
+        </div>
+        <form action="{{ url_for('users') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">Username *</label>
+                <input class="form-control" name="username" placeholder="e.g. mysuru_deo" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Full Name *</label>
+                <input class="form-control" name="full_name" placeholder="Full name" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Role *</label>
+                <select class="form-control" name="role" required>
+                    {% for r in roles_list %}
+                    <option value="{{ r }}">{{ r }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Assigned District</label>
+                <input class="form-control" name="district" value="All Districts">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Initial Password (min 6 chars) *</label>
+                <input class="form-control" type="password" name="password" minlength="6" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+        </form>
+    </div>
+
+    <div>
+        <div class="panel">
+            <div class="panel-header">
+                <h2 class="panel-title">Staff Accounts ({{ users|length }})</h2>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Role</th>
+                            <th>District</th>
+                            <th>Status</th>
+                            <th>Manage</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in users %}
+                        <tr>
+                            <td>
+                                <strong>{{ u.full_name }}</strong>
+                                <div style="font-size:0.78rem;color:var(--slate-500);">@{{ u.username }}</div>
+                            </td>
+                            <td><span class="badge badge-info">{{ u.role }}</span></td>
+                            <td>{{ u.district }}</td>
+                            <td>
+                                <span class="badge {% if u.is_active %}badge-success{% else %}badge-danger{% endif %}">
+                                    {{ 'Active' if u.is_active else 'Disabled' }}
+                                </span>
+                            </td>
+                            <td>
+                                <button type="button" class="btn btn-outline btn-sm"
+                                        data-id="{{ u.id }}"
+                                        data-username="{{ u.username }}"
+                                        data-role="{{ u.role }}"
+                                        data-district="{{ u.district }}"
+                                        data-active="{{ u.is_active }}"
+                                        onclick="openUserModal(this)">Edit Role</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <h2 class="panel-title">Role-Based Access Matrix</h2>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Role</th>
+                            <th>Schools</th>
+                            <th>Assets</th>
+                            <th>Maintenance</th>
+                            <th>Verification</th>
+                            <th>Admin / Audit</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>State Admin</strong></td>
+                            <td>Full CRUD</td>
+                            <td>Full CRUD</td>
+                            <td>Full CRUD + Status</td>
+                            <td>Approve / Reject / Delete</td>
+                            <td>Users + Audit</td>
+                        </tr>
+                        <tr>
+                            <td><strong>District Officer</strong></td>
+                            <td>Full CRUD</td>
+                            <td>Full CRUD</td>
+                            <td>Full CRUD + Status</td>
+                            <td>Approve / Reject</td>
+                            <td>Audit View</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Headmaster</strong></td>
+                            <td>View / Add / Edit</td>
+                            <td>Full CRUD</td>
+                            <td>Add / Edit / Status</td>
+                            <td>—</td>
+                            <td>—</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Teacher</strong></td>
+                            <td>—</td>
+                            <td>View Only</td>
+                            <td>View / Report Issue</td>
+                            <td>—</td>
+                            <td>—</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Maintenance Staff</strong></td>
+                            <td>—</td>
+                            <td>—</td>
+                            <td>View / Update Status</td>
+                            <td>—</td>
+                            <td>—</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-backdrop" id="userModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 class="modal-title" id="userModalTitle">Edit User</h3>
+            <button type="button" class="modal-close" onclick="closeModal('userModal')">&times;</button>
+        </div>
+        <form id="userForm" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">Role</label>
+                <select class="form-control" name="role" id="um_role" required>
+                    {% for r in roles_list %}
+                    <option value="{{ r }}">{{ r }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">District</label>
+                <input class="form-control" name="district" id="um_district">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Account Status</label>
+                <select class="form-control" name="is_active" id="um_active">
+                    <option value="1">Active</option>
+                    <option value="0">Disabled</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Reset Password (leave blank to keep unchanged)</label>
+                <input class="form-control" type="password" name="new_password" minlength="6" placeholder="Optional new password">
+            </div>
+            <div class="inline-actions" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-outline" onclick="closeModal('userModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openUserModal(btn) {
+    const d = btn.dataset;
+    document.getElementById('userForm').action = '/users/' + d.id + '/update';
+    document.getElementById('userModalTitle').textContent = 'Manage @' + d.username;
+    document.getElementById('um_role').value = d.role;
+    document.getElementById('um_district').value = d.district;
+    document.getElementById('um_active').value = d.active;
+    document.getElementById('userModal').classList.add('open');
+}
+function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+}
+</script>
+{% endblock %}

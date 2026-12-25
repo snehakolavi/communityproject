@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · School Asset System{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <div class="eyebrow">Live Command Center</div>
+        <h1 class="page-title">Operations Dashboard</h1>
+        <p class="page-subtitle">Signed in as <strong>{{ current_full_name }}</strong> · <span style="color:var(--lime);">{{ current_role }}</span></p>
+    </div>
+    <div class="inline-actions">
+        {% if has_cap('schools_add') %}
+        <a href="{{ url_for('schools') }}" class="btn btn-outline btn-sm">🏫 Manage Schools</a>
+        {% endif %}
+        {% if has_cap('assets_view') %}
+        <a href="{{ url_for('assets') }}" class="btn btn-outline btn-sm">🪑 View Assets</a>
+        {% endif %}
+        {% if has_cap('verification_view') %}
+        <a href="{{ url_for('verification') }}" class="btn btn-primary btn-sm">✅ Verify Reports ({{ pending_complaints }})</a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Compact Campus Banner inside Dashboard -->
+<section class="stage" style="margin-top:0;margin-bottom:24px;padding:8px;border-radius:20px;">
+    <div class="scene" style="height:175px;border-radius:14px;">
+        <div class="float-tag" style="top:14px;right:16px;padding:9px 14px;">
+            <b>ACTIVE SESSION • {{ current_role|upper }}</b>
+            {{ total_schools }} schools · {{ total_asset_units }} asset units monitored
+        </div>
+        <div class="scene-copy" style="left:24px;bottom:18px;">
+            <div class="mini">KARNATAKA SCHOOL INFRASTRUCTURE</div>
+            <h2 style="font-size:clamp(22px,2.5vw,32px);margin:6px 0 4px;">Healthy schools, thriving students.</h2>
+            <p style="font-size:12px;">Real-time tracking of campus assets, repairs, and community feedback.</p>
+        </div>
+    </div>
+</section>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Schools</div>
+        <div class="stat-value">{{ total_schools }}</div>
+        <div class="stat-meta">Registered institutions</div>
+    </div>
+    <div class="stat-card navy">
+        <div class="stat-label">Asset Records</div>
+        <div class="stat-value">{{ total_assets }}</div>
+        <div class="stat-meta">{{ total_asset_units }} units · {{ damaged_assets }} need repair</div>
+    </div>
+    <div class="stat-card amber">
+        <div class="stat-label">Open Maintenance</div>
+        <div class="stat-value">{{ pending_maintenance + in_progress_maintenance }}</div>
+        <div class="stat-meta">{{ pending_maintenance }} pending · {{ in_progress_maintenance }} active</div>
+    </div>
+    <div class="stat-card emerald">
+        <div class="stat-label">Completed Repairs</div>
+        <div class="stat-value">{{ completed_maintenance }}</div>
+        <div class="stat-meta">Out of {{ total_maintenance }} tickets</div>
+    </div>
+    <div class="stat-card rose">
+        <div class="stat-label">Pending Verification</div>
+        <div class="stat-value">{{ pending_complaints }}</div>
+        <div class="stat-meta">{{ total_complaints }} total public complaints</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Maintenance Workflow Breakdown</h2>
+        </div>
+        <div class="chart-box">
+            <canvas id="maintenanceChart"></canvas>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Public Complaint Verification</h2>
+        </div>
+        <div class="chart-box">
+            <canvas id="complaintChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Active Maintenance Issues</h2>
+            {% if has_cap('maintenance_view') %}
+            <a href="{{ url_for('maintenance') }}" class="btn btn-outline btn-sm">Open Queue →</a>
+            {% endif %}
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>School</th>
+                        <th>District</th>
+                        <th>Asset</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for issue in attention_issues %}
+                    <tr>
+                        <td><strong>{{ issue.school_name }}</strong></td>
+                        <td>{{ issue.district }}</td>
+                        <td>{{ issue.asset_type }}</td>
+                        <td>
+                            <span class="badge {% if issue.priority in ['Critical', 'High'] %}badge-danger{% elif issue.priority == 'Medium' %}badge-warning{% else %}badge-neutral{% endif %}">
+                                {{ issue.priority or 'Medium' }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge {% if issue.status == 'In Progress' %}badge-info{% else %}badge-warning{% endif %}">
+                                {{ issue.status }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="empty-state">No open maintenance issues.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Recent Public Complaints</h2>
+            {% if has_cap('verification_view') %}
+            <a href="{{ url_for('verification') }}" class="btn btn-outline btn-sm">Verify →</a>
+            {% else %}
+            <a href="{{ url_for('public_report') }}" class="btn btn-outline btn-sm">View All →</a>
+            {% endif %}
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>School</th>
+                        <th>Village</th>
+                        <th>Asset</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for report in recent_reports %}
+                    <tr>
+                        <td><strong>{{ report.school_name }}</strong></td>
+                        <td>{{ report.village }}</td>
+                        <td>{{ report.problem_type }}</td>
+                        <td>
+                            <span class="badge {% if report.status == 'Approved' %}badge-success{% elif report.status == 'Rejected' %}badge-danger{% else %}badge-warning{% endif %}">
+                                {{ report.status }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="empty-state">No public complaints submitted yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="chartData"
+     data-pending-maintenance="{{ pending_maintenance }}"
+     data-progress-maintenance="{{ in_progress_maintenance }}"
+     data-completed-maintenance="{{ completed_maintenance }}"
+     data-pending-complaints="{{ pending_complaints }}"
+     data-approved-complaints="{{ approved_complaints }}"
+     data-rejected-complaints="{{ rejected_complaints }}">
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+Chart.defaults.color = '#cdd6ca';
+Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.08)';
+
+const d = document.getElementById('chartData').dataset;
+new Chart(document.getElementById('maintenanceChart'), {
+    type: 'doughnut',
+    data: {
+        labels: ['Pending', 'In Progress', 'Completed'],
+        datasets: [{
+            data: [Number(d.pendingMaintenance), Number(d.progressMaintenance), Number(d.completedMaintenance)],
+            backgroundColor: ['#f59e0b', '#c5d66b', '#10b981'],
+            borderColor: '#14221b',
+            borderWidth: 3
+        }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+});
+
+new Chart(document.getElementById('complaintChart'), {
+    type: 'bar',
+    data: {
+        labels: ['Pending Verification', 'Approved', 'Rejected'],
+        datasets: [{
+            label: 'Reports',
+            data: [Number(d.pendingComplaints), Number(d.approvedComplaints), Number(d.rejectedComplaints)],
+            backgroundColor: ['#f59e0b', '#10b981', '#fb7185'],
+            borderRadius: 8
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+});
+</script>
+{% endblock %}

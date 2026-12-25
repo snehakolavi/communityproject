@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Schools Directory · School Asset System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Schools Directory</h1>
+        <p class="page-subtitle">Manage registered government schools, codes, and headmaster contacts</p>
+    </div>
+</div>
+
+<div class="{% if has_cap('schools_add') %}split-layout{% endif %}">
+    {% if has_cap('schools_add') %}
+    <div class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Add New School</h2>
+        </div>
+        <form action="{{ url_for('schools') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">School Code *</label>
+                <input class="form-control" type="text" name="school_code" placeholder="e.g. KA-BLR-004" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">School Name *</label>
+                <input class="form-control" type="text" name="school_name" placeholder="e.g. GHPS Jayanagar" required>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">District *</label>
+                    <input class="form-control" type="text" name="district" placeholder="e.g. Bengaluru Urban" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Taluk</label>
+                    <input class="form-control" type="text" name="taluk" placeholder="Taluk">
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Village / Ward</label>
+                    <input class="form-control" type="text" name="village" placeholder="Village or ward">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Contact Phone</label>
+                    <input class="form-control" type="text" name="contact_phone" placeholder="Phone number">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Headmaster Name</label>
+                <input class="form-control" type="text" name="headmaster_name" placeholder="Headmaster full name">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Address</label>
+                <textarea class="form-control" name="address" rows="2" placeholder="Full school address"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Add School</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">School Records ({{ records|length }})</h2>
+        </div>
+
+        <form method="GET" action="{{ url_for('schools') }}" class="filter-bar">
+            <input class="form-control" type="text" name="q" value="{{ q }}" placeholder="Search by name, code, or village...">
+            <select class="form-control" name="district">
+                <option value="">All Districts</option>
+                {% for d in districts %}
+                <option value="{{ d }}" {% if district_filter == d %}selected{% endif %}>{{ d }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+            {% if q or district_filter %}
+            <a href="{{ url_for('schools') }}" class="btn btn-outline btn-sm">Reset</a>
+            {% endif %}
+        </form>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>School Name</th>
+                        <th>District / Taluk</th>
+                        <th>Headmaster</th>
+                        <th>Contact</th>
+                        {% if has_cap('schools_edit') or has_cap('schools_delete') %}
+                        <th>Actions</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in records %}
+                    <tr>
+                        <td><span class="badge badge-info">{{ s.school_code }}</span></td>
+                        <td>
+                            <strong>{{ s.school_name }}</strong>
+                            {% if s.village %}<div style="font-size:0.78rem;color:var(--slate-500);">{{ s.village }}</div>{% endif %}
+                        </td>
+                        <td>
+                            {{ s.district }}
+                            {% if s.taluk %}<div style="font-size:0.78rem;color:var(--slate-500);">{{ s.taluk }}</div>{% endif %}
+                        </td>
+                        <td>{{ s.headmaster_name or '—' }}</td>
+                        <td>{{ s.contact_phone or '—' }}</td>
+                        {% if has_cap('schools_edit') or has_cap('schools_delete') %}
+                        <td>
+                            <div class="inline-actions">
+                                {% if has_cap('schools_edit') %}
+                                <button type="button" class="btn btn-outline btn-sm"
+                                        data-id="{{ s.id }}"
+                                        data-code="{{ s.school_code }}"
+                                        data-name="{{ s.school_name }}"
+                                        data-district="{{ s.district }}"
+                                        data-taluk="{{ s.taluk }}"
+                                        data-village="{{ s.village }}"
+                                        data-address="{{ s.address }}"
+                                        data-headmaster="{{ s.headmaster_name }}"
+                                        data-phone="{{ s.contact_phone }}"
+                                        onclick="openEditSchool(this)">Edit</button>
+                                {% endif %}
+                                {% if has_cap('schools_delete') %}
+                                <form action="{{ url_for('delete_school', school_id=s.id) }}" method="POST" onsubmit="return confirm('Delete this school record?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6" class="empty-state">No schools match your criteria.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if has_cap('schools_edit') %}
+<div class="modal-backdrop" id="editSchoolModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 class="modal-title">Edit School</h3>
+            <button type="button" class="modal-close" onclick="closeModal('editSchoolModal')">&times;</button>
+        </div>
+        <form id="editSchoolForm" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">School Code *</label>
+                    <input class="form-control" name="school_code" id="es_code" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">District *</label>
+                    <input class="form-control" name="district" id="es_district" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">School Name *</label>
+                <input class="form-control" name="school_name" id="es_name" required>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Taluk</label>
+                    <input class="form-control" name="taluk" id="es_taluk">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Village</label>
+                    <input class="form-control" name="village" id="es_village">
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Headmaster</label>
+                    <input class="form-control" name="headmaster_name" id="es_hm">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Phone</label>
+                    <input class="form-control" name="contact_phone" id="es_phone">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Address</label>
+                <textarea class="form-control" name="address" id="es_address" rows="2"></textarea>
+            </div>
+            <div class="inline-actions" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-outline" onclick="closeModal('editSchoolModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openEditSchool(btn) {
+    const d = btn.dataset;
+    document.getElementById('editSchoolForm').action = '/schools/' + d.id + '/edit';
+    document.getElementById('es_code').value = d.code || '';
+    document.getElementById('es_name').value = d.name || '';
+    document.getElementById('es_district').value = d.district || '';
+    document.getElementById('es_taluk').value = d.taluk || '';
+    document.getElementById('es_village').value = d.village || '';
+    document.getElementById('es_address').value = d.address || '';
+    document.getElementById('es_hm').value = d.headmaster || '';
+    document.getElementById('es_phone').value = d.phone || '';
+    document.getElementById('editSchoolModal').classList.add('open');
+}
+function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+}
+</script>
+{% endblock %}

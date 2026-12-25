@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Complaint Verification · School Asset System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Public Complaint Verification</h1>
+        <p class="page-subtitle">Review citizen-submitted photos and approve valid issues into the maintenance queue</p>
+    </div>
+</div>
+
+<div class="panel">
+    <form method="GET" action="{{ url_for('verification') }}" class="filter-bar">
+        <select class="form-control" name="status">
+            <option value="">All Complaints</option>
+            <option value="Pending Verification" {% if status_filter == 'Pending Verification' %}selected{% endif %}>Pending Verification</option>
+            <option value="Approved" {% if status_filter == 'Approved' %}selected{% endif %}>Approved</option>
+            <option value="Rejected" {% if status_filter == 'Rejected' %}selected{% endif %}>Rejected</option>
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        {% if status_filter %}
+        <a href="{{ url_for('verification') }}" class="btn btn-outline btn-sm">Reset</a>
+        {% endif %}
+    </form>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>School &amp; Location</th>
+                    <th>Asset</th>
+                    <th>Photo</th>
+                    <th>Problem Details</th>
+                    <th>Status</th>
+                    <th>Verification Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for report in records %}
+                <tr>
+                    <td>#{{ report.id }}</td>
+                    <td>
+                        <strong>{{ report.school_name }}</strong>
+                        <div style="font-size:0.78rem;color:var(--slate-500);">{{ report.village }}, {{ report.district }}</div>
+                    </td>
+                    <td>{{ report.problem_type }}</td>
+                    <td>
+                        <a href="{{ url_for('static', filename='uploads/' + report.photo) }}" target="_blank">
+                            <img class="thumb-img" src="{{ url_for('static', filename='uploads/' + report.photo) }}" alt="Complaint photo">
+                        </a>
+                    </td>
+                    <td style="max-width:250px;">
+                        <div>{{ report.description }}</div>
+                        {% if report.verification_notes %}
+                        <div style="font-size:0.78rem;color:var(--slate-500);margin-top:4px;">
+                            <strong>Officer Note:</strong> {{ report.verification_notes }}
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge {% if report.status == 'Approved' %}badge-success{% elif report.status == 'Rejected' %}badge-danger{% else %}badge-warning{% endif %}">
+                            {{ report.status }}
+                        </span>
+                        {% if report.verified_by %}
+                        <div style="font-size:0.74rem;color:var(--slate-500);margin-top:3px;">by {{ report.verified_by }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="inline-actions">
+                            {% if report.status == 'Pending Verification' and has_cap('verification_decide') %}
+                            <button type="button" class="btn btn-primary btn-sm"
+                                    data-id="{{ report.id }}"
+                                    data-school="{{ report.school_name }}"
+                                    onclick="openVerifyModal(this)">Review &amp; Decide</button>
+                            {% else %}
+                            <span class="badge badge-neutral">Reviewed</span>
+                            {% endif %}
+                            {% if has_cap('verification_delete') %}
+                            <form action="{{ url_for('delete_report', report_id=report.id) }}" method="POST" onsubmit="return confirm('Permanently delete this report?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="empty-state">No complaints to display.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal-backdrop" id="verifyModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 class="modal-title" id="verifyTitle">Review Complaint</h3>
+            <button type="button" class="modal-close" onclick="closeModal('verifyModal')">&times;</button>
+        </div>
+        <form id="verifyForm" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">Verification Notes</label>
+                <textarea class="form-control" name="verification_notes" rows="3" placeholder="Optional officer notes or inspection remarks"></textarea>
+            </div>
+            <div class="form-group">
+                <label style="display:flex;align-items:center;gap:8px;font-size:0.88rem;cursor:pointer;">
+                    <input type="checkbox" name="create_maintenance" value="1" checked>
+                    <span>Automatically create a High-priority Maintenance ticket if Approved</span>
+                </label>
+            </div>
+            <div class="inline-actions" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-outline" onclick="closeModal('verifyModal')">Cancel</button>
+                <button type="submit" name="action" value="Rejected" class="btn btn-danger">Reject</button>
+                <button type="submit" name="action" value="Approved" class="btn btn-success">Approve</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openVerifyModal(btn) {
+    document.getElementById('verifyForm').action = '/verify/' + btn.dataset.id;
+    document.getElementById('verifyTitle').textContent = 'Review Complaint #' + btn.dataset.id + ' · ' + btn.dataset.school;
+    document.getElementById('verifyModal').classList.add('open');
+}
+function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+}
+</script>
+{% endblock %}

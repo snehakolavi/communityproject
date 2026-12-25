@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}Asset Inventory · School Asset System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">School Asset Inventory</h1>
+        <p class="page-subtitle">
+            Track classrooms, computers, furniture, water &amp; sanitation assets
+            {% if not has_cap('assets_add') %} · <span class="badge badge-neutral">Read-Only View ({{ current_role }})</span>{% endif %}
+        </p>
+    </div>
+</div>
+
+<div class="{% if has_cap('assets_add') %}split-layout{% endif %}">
+    {% if has_cap('assets_add') %}
+    <div class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Add School Asset</h2>
+        </div>
+        <form action="{{ url_for('assets') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">School Name *</label>
+                <input class="form-control" type="text" name="school_name" list="schoolSuggestions" placeholder="Enter or pick school name" required>
+                <datalist id="schoolSuggestions">
+                    {% for sn in school_names %}
+                    <option value="{{ sn }}">
+                    {% endfor %}
+                </datalist>
+            </div>
+            <div class="form-group">
+                <label class="form-label">District *</label>
+                <input class="form-control" type="text" name="district" placeholder="Enter district" required>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Asset Type *</label>
+                    <select class="form-control" name="asset_type" required>
+                        <option value="">Select Asset</option>
+                        {% for t in asset_types %}
+                        <option value="{{ t }}">{{ t }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Quantity *</label>
+                    <input class="form-control" type="number" name="quantity" min="1" value="1" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Condition *</label>
+                <select class="form-control" name="condition" required>
+                    <option value="">Select Condition</option>
+                    {% for c in asset_conditions %}
+                    <option value="{{ c }}">{{ c }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Notes</label>
+                <textarea class="form-control" name="notes" rows="2" placeholder="Optional serial numbers or remarks"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Add Asset</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Asset Records ({{ records|length }})</h2>
+        </div>
+
+        <form method="GET" action="{{ url_for('assets') }}" class="filter-bar">
+            <input class="form-control" type="text" name="q" value="{{ q }}" placeholder="Search school, district, or asset...">
+            <select class="form-control" name="condition">
+                <option value="">All Conditions</option>
+                {% for c in asset_conditions %}
+                <option value="{{ c }}" {% if condition_filter == c %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+            {% if q or condition_filter %}
+            <a href="{{ url_for('assets') }}" class="btn btn-outline btn-sm">Reset</a>
+            {% endif %}
+        </form>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>School</th>
+                        <th>District</th>
+                        <th>Asset</th>
+                        <th>Qty</th>
+                        <th>Condition</th>
+                        {% if has_cap('assets_edit') or has_cap('assets_delete') %}
+                        <th>Actions</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for asset in records %}
+                    <tr>
+                        <td>#{{ asset.id }}</td>
+                        <td>
+                            <strong>{{ asset.school_name }}</strong>
+                            {% if asset.notes %}<div style="font-size:0.78rem;color:var(--slate-500);">{{ asset.notes }}</div>{% endif %}
+                        </td>
+                        <td>{{ asset.district }}</td>
+                        <td>{{ asset.asset_type }}</td>
+                        <td><strong>{{ asset.quantity }}</strong></td>
+                        <td>
+                            <span class="badge {% if asset.condition == 'Good' %}badge-success{% elif asset.condition == 'Needs Repair' %}badge-warning{% else %}badge-danger{% endif %}">
+                                {{ asset.condition }}
+                            </span>
+                        </td>
+                        {% if has_cap('assets_edit') or has_cap('assets_delete') %}
+                        <td>
+                            <div class="inline-actions">
+                                {% if has_cap('assets_edit') %}
+                                <button type="button" class="btn btn-outline btn-sm"
+                                        data-id="{{ asset.id }}"
+                                        data-school="{{ asset.school_name }}"
+                                        data-district="{{ asset.district }}"
+                                        data-type="{{ asset.asset_type }}"
+                                        data-qty="{{ asset.quantity }}"
+                                        data-condition="{{ asset.condition }}"
+                                        data-notes="{{ asset.notes or '' }}"
+                                        onclick="openEditAsset(this)">Edit</button>
+                                {% endif %}
+                                {% if has_cap('assets_delete') %}
+                                <form action="{{ url_for('delete_asset', asset_id=asset.id) }}" method="POST" onsubmit="return confirm('Delete this asset record?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="empty-state">No asset records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if has_cap('assets_edit') %}
+<div class="modal-backdrop" id="editAssetModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 class="modal-title">Edit Asset Record</h3>
+            <button type="button" class="modal-close" onclick="closeModal('editAssetModal')">&times;</button>
+        </div>
+        <form id="editAssetForm" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">School Name *</label>
+                <input class="form-control" name="school_name" id="ea_school" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">District *</label>
+                <input class="form-control" name="district" id="ea_district" required>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Asset Type *</label>
+                    <select class="form-control" name="asset_type" id="ea_type" required>
+                        {% for t in asset_types %}
+                        <option value="{{ t }}">{{ t }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Quantity *</label>
+                    <input class="form-control" type="number" name="quantity" id="ea_qty" min="1" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Condition *</label>
+                <select class="form-control" name="condition" id="ea_condition" required>
+                    {% for c in asset_conditions %}
+                    <option value="{{ c }}">{{ c }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Notes</label>
+                <textarea class="form-control" name="notes" id="ea_notes" rows="2"></textarea>
+            </div>
+            <div class="inline-actions" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-outline" onclick="closeModal('editAssetModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openEditAsset(btn) {
+    const d = btn.dataset;
+    document.getElementById('editAssetForm').action = '/assets/' + d.id + '/edit';
+    document.getElementById('ea_school').value = d.school || '';
+    document.getElementById('ea_district').value = d.district || '';
+    document.getElementById('ea_type').value = d.type || '';
+    document.getElementById('ea_qty').value = d.qty || 1;
+    document.getElementById('ea_condition').value = d.condition || '';
+    document.getElementById('ea_notes').value = d.notes || '';
+    document.getElementById('editAssetModal').classList.add('open');
+}
+function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}Maintenance Queue · School Asset System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Maintenance Management</h1>
+        <p class="page-subtitle">
+            Report infrastructure issues and track repair progress
+            {% if not has_cap('maintenance_add') %} · <span class="badge badge-info">Field Resolution Mode ({{ current_role }})</span>{% endif %}
+        </p>
+    </div>
+</div>
+
+<div class="{% if has_cap('maintenance_add') %}split-layout{% endif %}">
+    {% if has_cap('maintenance_add') %}
+    <div class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Report Maintenance Issue</h2>
+        </div>
+        <form action="{{ url_for('maintenance') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">School Name *</label>
+                <input class="form-control" type="text" name="school_name" list="schoolSuggestions" placeholder="Enter school name" required>
+                <datalist id="schoolSuggestions">
+                    {% for sn in school_names %}
+                    <option value="{{ sn }}">
+                    {% endfor %}
+                </datalist>
+            </div>
+            <div class="form-group">
+                <label class="form-label">District *</label>
+                <input class="form-control" type="text" name="district" placeholder="Enter district" required>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Asset Type *</label>
+                    <select class="form-control" name="asset_type" required>
+                        <option value="">Select Asset</option>
+                        {% for t in asset_types %}
+                        <option value="{{ t }}">{{ t }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Priority *</label>
+                    <select class="form-control" name="priority" required>
+                        {% for p in maintenance_priorities %}
+                        <option value="{{ p }}" {% if p == 'Medium' %}selected{% endif %}>{{ p }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Problem Description *</label>
+                <textarea class="form-control" name="description" rows="4" placeholder="Describe the maintenance issue in detail" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Submit Maintenance Request</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="panel">
+        <div class="panel-header">
+            <h2 class="panel-title">Maintenance Tickets ({{ records|length }})</h2>
+        </div>
+
+        <form method="GET" action="{{ url_for('maintenance') }}" class="filter-bar">
+            <input class="form-control" type="text" name="q" value="{{ q }}" placeholder="Search school, district, or description...">
+            <select class="form-control" name="status">
+                <option value="">All Statuses</option>
+                {% for s in maintenance_statuses %}
+                <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+            {% if q or status_filter %}
+            <a href="{{ url_for('maintenance') }}" class="btn btn-outline btn-sm">Reset</a>
+            {% endif %}
+        </form>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>School &amp; District</th>
+                        <th>Asset</th>
+                        <th>Priority</th>
+                        <th>Issue &amp; Resolution</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr>
+                        <td>#{{ r.id }}</td>
+                        <td>
+                            <strong>{{ r.school_name }}</strong>
+                            <div style="font-size:0.78rem;color:var(--slate-500);">{{ r.district }}</div>
+                        </td>
+                        <td>{{ r.asset_type }}</td>
+                        <td>
+                            {% set prio = r.priority or 'Medium' %}
+                            <span class="badge {% if prio in ['Critical', 'High'] %}badge-danger{% elif prio == 'Medium' %}badge-warning{% else %}badge-neutral{% endif %}">
+                                {{ prio }}
+                            </span>
+                        </td>
+                        <td style="max-width:260px;">
+                            <div>{{ r.description }}</div>
+                            {% if r.resolution_notes %}
+                            <div style="font-size:0.78rem;color:var(--emerald-600);margin-top:4px;">
+                                <strong>Resolution:</strong> {{ r.resolution_notes }}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge {% if r.status == 'Completed' %}badge-success{% elif r.status == 'In Progress' %}badge-info{% else %}badge-warning{% endif %}">
+                                {{ r.status }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="inline-actions">
+                                {% if has_cap('maintenance_update_status') %}
+                                <button type="button" class="btn btn-success btn-sm"
+                                        data-id="{{ r.id }}"
+                                        data-status="{{ r.status }}"
+                                        data-notes="{{ r.resolution_notes or '' }}"
+                                        onclick="openStatusModal(this)">Update Status</button>
+                                {% endif %}
+                                {% if has_cap('maintenance_edit') %}
+                                <button type="button" class="btn btn-outline btn-sm"
+                                        data-id="{{ r.id }}"
+                                        data-school="{{ r.school_name }}"
+                                        data-district="{{ r.district }}"
+                                        data-type="{{ r.asset_type }}"
+                                        data-priority="{{ r.priority or 'Medium' }}"
+                                        data-desc="{{ r.description }}"
+                                        onclick="openEditMaint(this)">Edit</button>
+                                {% endif %}
+                                {% if has_cap('maintenance_delete') %}
+                                <form action="{{ url_for('delete_maintenance', issue_id=r.id) }}" method="POST" onsubmit="return confirm('Delete this maintenance ticket?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="empty-state">No maintenance tickets found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if has_cap('maintenance_update_status') %}
+<div class="modal-backdrop" id="statusModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 class="modal-title">Update Maintenance Status</h3>
+            <button type="button" class="modal-close" onclick="closeModal('statusModal')">&times;</button>
+        </div>
+        <form id="statusForm" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">Status *</label>
+                <select class="form-control" name="status" id="ms_status" required>
+                    {% for s in maintenance_statuses %}
+                    <option value="{{ s }}">{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Work / Resolution Notes</label>
+                <textarea class="form-control" name="resolution_notes" id="ms_notes" rows="3" placeholder="Materials replaced, technician notes, completion remarks..."></textarea>
+            </div>
+            <div class="inline-actions" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-outline" onclick="closeModal('statusModal')">Cancel</button>
+                <button type="submit" class="btn btn-success">Update Ticket</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+{% if has_cap('maintenance_edit') %}
+<div class="modal-backdrop" id="editMaintModal">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 class="modal-title">Edit Maintenance Ticket</h3>
+            <button type="button" class="modal-close" onclick="closeModal('editMaintModal')">&times;</button>
+        </div>
+        <form id="editMaintForm" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">School Name *</label>
+                <input class="form-control" name="school_name" id="em_school" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">District *</label>
+                <input class="form-control" name="district" id="em_district" required>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Asset Type *</label>
+                    <select class="form-control" name="asset_type" id="em_type" required>
+                        {% for t in asset_types %}
+                        <option value="{{ t }}">{{ t }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Priority *</label>
+                    <select class="form-control" name="priority" id="em_priority" required>
+                        {% for p in maintenance_priorities %}
+                        <option value="{{ p }}">{{ p }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Description *</label>
+                <textarea class="form-control" name="description" id="em_desc" rows="3" required></textarea>
+            </div>
+            <div class="inline-actions" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-outline" onclick="closeModal('editMaintModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openStatusModal(btn) {
+    const d = btn.dataset;
+    document.getElementById('statusForm').action = '/maintenance/' + d.id + '/status';
+    document.getElementById('ms_status').value = d.status || 'Pending';
+    document.getElementById('ms_notes').value = d.notes || '';
+    document.getElementById('statusModal').classList.add('open');
+}
+function openEditMaint(btn) {
+    const d = btn.dataset;
+    document.getElementById('editMaintForm').action = '/maintenance/' + d.id + '/edit';
+    document.getElementById('em_school').value = d.school || '';
+    document.getElementById('em_district').value = d.district || '';
+    document.getElementById('em_type').value = d.type || '';
+    document.getElementById('em_priority').value = d.priority || 'Medium';
+    document.getElementById('em_desc').value = d.desc || '';
+    document.getElementById('editMaintModal').classList.add('open');
+}
+function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+}
+</script>
+{% endblock %}
